@@ -8,6 +8,8 @@
 #define button_b 6
 #define servo_pin 8
 #define adc_pin 26
+#define led_r 13
+#define led_b 12
 
 #define SERVO_CENTER 1500   // 1.5 ms = parado
 #define SERVO_RANGE  500    // ±500 us -> 1.0 ms a 2.0 ms
@@ -17,6 +19,9 @@ const float PWM_DIVISER = 125.0f; // Divisor do clock para o PWM
 
 volatile uint8_t estado = 0;
 static volatile uint32_t last_time = 0;
+
+int16_t offset;
+uint16_t pulse;
 
 void gpio_irq_handler(uint gpio, uint32_t events){
     uint32_t current_time = to_us_since_boot(get_absolute_time());
@@ -33,6 +38,12 @@ void gpio_irq_handler(uint gpio, uint32_t events){
 int main()
 {
     stdio_init_all();
+
+    // Configura leds azul e vermelho 
+    gpio_init(led_r);
+    gpio_set_dir(led_r, GPIO_OUT);
+    gpio_init(led_b);
+    gpio_set_dir(led_b, GPIO_OUT);
 
     // Configura o botaão A
     gpio_init(button_a);
@@ -69,14 +80,21 @@ int main()
         uint16_t pot_raw = adc_read();
 
         // Mapeia para deslocamento de ±SERVO_RANGE
-        int16_t offset = (pot_raw * SERVO_RANGE / 4095) - (SERVO_RANGE / 2);
+        offset = (pot_raw * SERVO_RANGE / 4095) - (SERVO_RANGE / 2);
 
-        uint16_t pulse = SERVO_CENTER;
         
-        if(estado == 1){
+        if(estado == 0){
+            pulse = SERVO_CENTER;
+            gpio_put(led_b, false);
+            gpio_put(led_r, true);
+        } else if(estado == 1){
             pulse = SERVO_CENTER - offset;
+            gpio_put(led_b, true);
+            gpio_put(led_r, false);
         } else if (estado == 2){
             pulse = SERVO_CENTER + offset;
+            gpio_put(led_b, true);
+            gpio_put(led_r, true);
         }
 
         pwm_set_chan_level(slice_num, channel, pulse);
